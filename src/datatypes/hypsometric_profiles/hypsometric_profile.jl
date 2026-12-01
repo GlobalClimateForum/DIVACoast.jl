@@ -66,7 +66,8 @@ A HypsometricProfile represents the variation in elevation from the coastline to
 			@error "area[1] should be zero, but its not: $area"
 		end
 
-		new{DT}(coast_length, coast_length_unit, elevations, elevation_unit, cumsum(area), area_unit, cumsum(exposure_data, dims = 1), exposure_names, exposure_units)
+		new{DT}(coast_length, coast_length_unit, elevations, elevation_unit, cumsum(area), area_unit, cumsum(exposure_data, dims = 1), exposure_names, exposure_units,
+			false, DT[], DT[])
 	end
 
 	function HypsometricProfile(df::DataFrame; exposureCols = Symbol[], exposureUnits = String[], units = (width = "m", elevation = "m", area = "m²"))
