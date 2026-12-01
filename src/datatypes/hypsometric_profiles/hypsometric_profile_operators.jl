@@ -114,6 +114,8 @@ function Base.:+(hspf1::HypsometricProfile{Float32}, hspf2::HypsometricProfile{F
 
 		hspfc.cumulativeArea = getindex.(exposures, 1)
 		hspfc.cumulativeExposure = transpose(reduce(hcat, getindex.(exposures, 2)))
+		private_recalc_dist!(hspfc)
+		private_recalc_slope!(hspfc)
 	end
 	return hspfc
 end
