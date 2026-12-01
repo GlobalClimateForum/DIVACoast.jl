@@ -14,9 +14,9 @@ A HypsometricProfile represents the variation in elevation from the coastline to
 	exposureNames::Vector{String}
 	exposureUnits::Vector{String}
 	doLog::Bool
-  	distance::Vector{DT} = DT[]
+	distance::Vector{DT} = DT[]
 	slope::Vector{DT} = DT[]
-	
+
 	# Constructors
 	function HypsometricProfile(coast_length::DT, coast_length_unit::String,
 		elevations::Array{DT}, elevation_unit::String, area::Array{DT}, area_unit::String,
@@ -38,7 +38,8 @@ A HypsometricProfile represents the variation in elevation from the coastline to
 			@error " area[1] should be zero, but its not: $area"
 		end
 
-		new{DT}(coast_length, coast_length_unit, elevations, elevation_unit, cumsum(area), area_unit, cumsum(exposure_data, dims = 1), map(i -> "exposure_data_name_$i", collect(1:size(exposure_data, 2))), exposure_units)
+		new{DT}(coast_length, coast_length_unit, elevations, elevation_unit, cumsum(area), area_unit, cumsum(exposure_data, dims = 1), map(i -> "exposure_data_name_$i", collect(1:size(exposure_data, 2))), exposure_units,
+			false, DT[], DT[])
 	end
 
 
@@ -77,7 +78,8 @@ A HypsometricProfile represents the variation in elevation from the coastline to
 			df.cumulativeArea, units.area,
 			exportData,
 			String.(exposureCols),
-			exposureUnits)
+			exposureUnits,
+			false, Float32[], Float32[])
 	end
 
 end
@@ -135,27 +137,27 @@ end
 
 function private_distances(elevation::Vector{DT}, cumulativeArea::Vector{DT}, width::DT) where {DT <: Real}
 
-    n = length(elevation) # Length of the elevation vector
-    cum_dist = Vector{DT}(undef, n) # Initialize a vector to store cumulative distances, with the same length as the elevation vector
+	n = length(elevation) # Length of the elevation vector
+	cum_dist = Vector{DT}(undef, n) # Initialize a vector to store cumulative distances, with the same length as the elevation vector
 
-    cum_dist[1] = zero(DT) # Distance at the first elevation point is zero
-    inv_w = inv(width) # Inverse the width to avoid repeated division and do multiplication instead - performance
+	cum_dist[1] = zero(DT) # Distance at the first elevation point is zero
+	inv_w = inv(width) # Inverse the width to avoid repeated division and do multiplication instead - performance
 
-    @inbounds for i in 2:n 
-      Δ_area = cumulativeArea[i] - cumulativeArea[i-1] # Calculate the change in area between the current and previous index
-      Δ_e = (elevation[i] - elevation[i-1]) * 1e-3  # Calculate the change in elevation between the current and previous index, converting to km
-      hyopthenuse    = Δ_area * inv_w # Calculate the hypotenuse of the triangle formed by the change in area and width
-      Δ_distance = hyopthenuse * hyopthenuse - Δ_e * Δ_e # Applying the Pythagorean theorem to calculate the change in distance from the coastline, given the change in area and elevation
-      segment_distance = Δ_distance > 0 ? sqrt(Δ_distance) : zero(DT) # If the calculated change in distance is positive, use it; otherwise, set it to zero
-      cum_dist[i] = cum_dist[i-1] + segment_distance # Cumulatively add the segment distance to the total distance
-    end
+	@inbounds for i in 2:n
+		Δ_area = cumulativeArea[i] - cumulativeArea[i-1] # Calculate the change in area between the current and previous index
+		Δ_e = (elevation[i] - elevation[i-1]) * 1e-3  # Calculate the change in elevation between the current and previous index, converting to km
+		hyopthenuse = Δ_area * inv_w # Calculate the hypotenuse of the triangle formed by the change in area and width
+		Δ_distance = hyopthenuse * hyopthenuse - Δ_e * Δ_e # Applying the Pythagorean theorem to calculate the change in distance from the coastline, given the change in area and elevation
+		segment_distance = Δ_distance > 0 ? sqrt(Δ_distance) : zero(DT) # If the calculated change in distance is positive, use it; otherwise, set it to zero
+		cum_dist[i] = cum_dist[i-1] + segment_distance # Cumulatively add the segment distance to the total distance
+	end
 
-    return cum_dist
+	return cum_dist
 end
 
 function distance!(hspf::HypsometricProfile{DT}) where {DT <: Real}
-  hspf.distance = private_distances(hspf.elevation, hspf.cumulativeArea, hspf.width)
-  return hspf.distance
+	hspf.distance = private_distances(hspf.elevation, hspf.cumulativeArea, hspf.width)
+	return hspf.distance
 end
 
 # Important: returned unit is km/km (or m/m ...)
@@ -177,25 +179,44 @@ function private_slope(elevation::Vector{DT}, cumulativeArea::Vector{DT}, width:
 end
 
 function private_slopes(elevation::Vector{DT}, cumulativeArea::Vector{DT}, width::DT) where {DT <: Real}
-    n = length(elevation) # Length of the elevation vector
-    slopes = Vector{DT}(undef, n) # Initialize a vector to store slopes, with the same length as the elevation vector
+	n = length(elevation) # Length of the elevation vector
+	slopes = Vector{DT}(undef, n) # Initialize a vector to store slopes, with the same length as the elevation vector
 
-    slopes[1] = Inf # Slope at the first elevation point is infinite (or undefined)
-    
-    @inbounds for i in 2:n 
-        slopes[i] = (width / (cumulativeArea[i] - cumulativeArea[i-1])) * (elevation[i] - elevation[i-1]) * convert(DT, 0.001) # Calculate the slope for each segment
-    end
+	slopes[1] = Inf # Slope at the first elevation point is infinite (or undefined)
 
-    return slopes
+	@inbounds for i in 2:n
+		slopes[i] = (width / (cumulativeArea[i] - cumulativeArea[i-1])) * (elevation[i] - elevation[i-1]) * convert(DT, 0.001) # Calculate the slope for each segment
+	end
+
+	return slopes
 end
 
 function slope!(hspf::HypsometricProfile{DT}) where {DT <: Real}
-  hspf.slope = private_slopes(hspf.elevation, hspf.cumulativeArea, hspf.width)
-  return hspf.slope
+	hspf.slope = private_slopes(hspf.elevation, hspf.cumulativeArea, hspf.width)
+	return hspf.slope
 end
 
-function resample!(hspf::HypsometricProfile{DT}, elevation::Array{DT}; recalculate_slopes::Bool=false, 
-	recalculate_distances::Bool=false) where {DT <: Real}
+function private_recalc_dist!(hspf::HypsometricProfile{DT}) where {DT <: Real}
+	if !isempty(hspf.distance)
+		# Overwrite the actual values not just create a new pointer to a new array, 
+		# as the slope vector is already allocated and used in other places, so we need to keep the same reference
+		new = private_distances(hspf.elevation, hspf.cumulativeArea, hspf.width)
+		resize!(hspf.distance, length(new))
+		copyto!(hspf.distance, new)
+	end
+end
+
+function private_recalc_slope!(hspf::HypsometricProfile{DT}) where {DT <: Real}
+	if !isempty(hspf.slope)
+		# Overwrite the actual values not just create a new pointer to a new array, 
+		# as the slope vector is already allocated and used in other places, so we need to keep the same reference
+		new = private_slopes(hspf.elevation, hspf.cumulativeArea, hspf.width)
+		resize!(hspf.slope, length(new))
+		copyto!(hspf.slope, new)
+	end
+end
+
+function resample!(hspf::HypsometricProfile{DT}, elevation::Array{DT}) where {DT <: Real}
 	if (hspf.elevation != elevation)
 		el = copy(elevation)
 
@@ -216,19 +237,9 @@ function resample!(hspf::HypsometricProfile{DT}, elevation::Array{DT}; recalcula
 		hspf.cumulativeArea = can
 		hspf.cumulativeExposure = cden
 
-	# Check if distance, and slope are already calculated, if so, recalculate them
-		if recalculate_distances
-			distance!(hspf)
-		else
-			hspf.distance = DT[] # Invalidate the distance vector if not recalculating
-		end
-
-		if recalculate_slopes
-			slope!(hspf)
-		else
-			hspf.slope = DT[] # Invalidate the slope vector if not recalculating
-		end
-
+		# If distance and slope are already calculated, recalculate them
+		private_recalc_dist!(hspf)
+		private_recalc_slope!(hspf)
 	end
 end
 
@@ -238,8 +249,7 @@ end
   
 Comress a hypsometric profile by removing colinear points. Calculations on compressed hypsometric profiles can be faster. Idempotent operation.
 """
-function compress!(hspf::HypsometricProfile{DT}; recalculate_slopes::Bool=false, 
-	recalculate_distances::Bool=false) where {DT <: Real}
+function compress!(hspf::HypsometricProfile{DT}) where {DT <: Real}
 	if (size(hspf.elevation, 1) > 2)
 		i = 2
 		d = 0
@@ -283,21 +293,12 @@ function compress!(hspf::HypsometricProfile{DT}; recalculate_slopes::Bool=false,
 		hspf.cumulativeExposure = newCumulativeExposure
 
 		# Check if distance, and slope are already calculated, if so, recalculate them
-		if recalculate_distances
-			distance!(hspf)
-		else
-			hspf.distance = DT[] # Invalidate the distance vector if not recalculating
-		end
-		if recalculate_slopes
-			slope!(hspf)
-		else
-			hspf.slope = DT[] # Invalidate the slope vector if not recalculating
-		end
+		private_recalc_dist!(hspf)
+		private_recalc_slope!(hspf)
 	end
 end
 
-function compress_multithread!(hspf::HypsometricProfile{DT}, mtlock;
-	recalculate_slopes::Bool=false, recalculate_distances::Bool=false) where {DT <: Real}
+function compress_multithread!(hspf::HypsometricProfile{DT}, mtlock) where {DT <: Real}
 	if (size(hspf.elevation, 1) > 2)
 		i = 2
 		d = 0
@@ -338,21 +339,13 @@ function compress_multithread!(hspf::HypsometricProfile{DT}, mtlock;
 			end
 		end
 
-		
+
 		Threads.lock(mtlock) do
 			resize!(hspf.elevation, c - 1)
 			resize!(hspf.cumulativeArea, c - 1)
 			hspf.cumulativeExposure = newCumulativeExposure
-			if recalculate_distances
-				distance!(hspf)
-			else
-				hspf.distance = DT[] # Invalidate the distance vector if not recalculating
-			end
-			if recalculate_slopes
-				slope!(hspf)
-			else
-				hspf.slope = DT[] # Invalidate the slope vector if not recalculating
-			end
+			private_recalc_dist!(hspf)
+			private_recalc_slope!(hspf)
 		end
 	end
 end
