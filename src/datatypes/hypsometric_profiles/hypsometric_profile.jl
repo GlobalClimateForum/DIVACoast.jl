@@ -238,6 +238,11 @@ function private_recalc_slope!(hspf::HypsometricProfile{DT}) where {DT <: Real}
 	end
 end
 
+function precompute!(hspf::HypsometricProfile{DT}) where {DT <: Real}
+	distance!(hspf)
+	slope!(hspf)
+end
+
 function resample!(hspf::HypsometricProfile{DT}, elevation::Array{DT}) where {DT <: Real}
 	if (hspf.elevation != elevation)
 		el = copy(elevation)

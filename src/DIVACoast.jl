@@ -1,9 +1,9 @@
 module DIVACoast
 
-import YAML
+using YAML: YAML
 
 # Read local library configuration
-config = YAML.load_file(joinpath(@__DIR__, "DIVACoast.jl.yml"), dicttype=Dict{Symbol,Any})
+config = YAML.load_file(joinpath(@__DIR__, "DIVACoast.jl.yml"), dicttype = Dict{Symbol, Any})
 
 # Export global constants
 export earth_circumference_km, earth_radius_km
@@ -13,12 +13,12 @@ export convert, display, enumerate
 
 # Export HypsometricProfile structs and functions
 export HypsometricProfile, HypsometricProfileCollection, slope,
-    unit, named, compress!, compress_multithread!, land_raising!, distance!, slope!
+	unit, named, compress!, compress_multithread!, land_raising!, distance!, slope!, precompute!
 
 # Export HypsometricProfile - Exposure functions
 export exposure, multiply_exposure!, multiply_exposure_above!, multiply_exposure_below!,
-    remove_exposure_below!, add_exposure, add_exposure_above!, add_exposure_between!,
-    add_exposure_variable!, remove_exposure_variable!
+	remove_exposure_below!, add_exposure, add_exposure_above!, add_exposure_between!,
+	add_exposure_variable!, remove_exposure_variable!
 
 # Export HypsometricProfile - Damage functions
 export damage, expected_damage
@@ -60,7 +60,7 @@ export geotiff_connect, geotiff_transform, geotiff_collect
 
 # Export DIVACoast - Spatial
 # structs
-export SpatialProfile, SpatialProfileMask, Kernel, SpatialCursor8, SpatialCursor4, SpatialCursorRadial,  HydraulicConnectedBathtub, PathBasedAttenuatedBathtub
+export SpatialProfile, SpatialProfileMask, Kernel, SpatialCursor8, SpatialCursor4, SpatialCursorRadial, HydraulicConnectedBathtub, PathBasedAttenuatedBathtub
 # functions
 export flood_fill, dijkstra_fill, neighbours, nbvalues, nbindices, get_coast_sea, seamask, private_mask_profile, path_based_attenuated_inundation
 
@@ -70,23 +70,23 @@ earth_radius_km = config[:earthRadiusKM]
 
 function __init__()
 
-    DRAW_HEADER = config[:drawHeader]
-    SHORT_HEADER = config[:shortHeader]
+	DRAW_HEADER = config[:drawHeader]
+	SHORT_HEADER = config[:shortHeader]
 
-    # Header
-    if DRAW_HEADER && SHORT_HEADER
-        println("┌                                       ┐")
-        println("│ DIVACoast.jl | © GLOBAL CLIMATE FORUM │")
-        println("└                                       ┘")
-    elseif DRAW_HEADER
-        println("┌                                                      ┐")
-        println("│~▗▄▄▄~~▗▄▄▄▖▗▖~~▗▖~▗▄▖~~▗▄▄▖~▗▄▖~~▗▄▖~~▗▄▄▖▗▄▄▄▖▄~▗▖█~│")
-        println("│~▐▌~~█~~~█~~▐▌~~▐▌▐▌~▐▌▐▌~~~▐▌~▐▌▐▌~▐▌▐▌~~~~~█~~~~▗▖█~│")
-        println("│~▐▌~~█~~~█~~▐▌~~▐▌▐▛▀▜▌▐▌~~~▐▌~▐▌▐▛▀▜▌~▝▀▚▖~~█~▄~~▐▌█~│")
-        println("│~▐▙▄▄▀~▗▄█▄▖~▝▚▞▘~▐▌~▐▌▝▚▄▄▖▝▚▄▞▘▐▌~▐▌▗▄▄▞▘~~█~▀▄▄▞▘█~│")
-        println("│~~~~~~~~~~~~~~~~[©GLOBAL CLIMATE FORUM]~~~~~~~~~~~~~~~│")
-        println("└                                                      ┘")
-    end
+	# Header
+	if DRAW_HEADER && SHORT_HEADER
+		println("┌                                       ┐")
+		println("│ DIVACoast.jl | © GLOBAL CLIMATE FORUM │")
+		println("└                                       ┘")
+	elseif DRAW_HEADER
+		println("┌                                                      ┐")
+		println("│~▗▄▄▄~~▗▄▄▄▖▗▖~~▗▖~▗▄▖~~▗▄▄▖~▗▄▖~~▗▄▖~~▗▄▄▖▗▄▄▄▖▄~▗▖█~│")
+		println("│~▐▌~~█~~~█~~▐▌~~▐▌▐▌~▐▌▐▌~~~▐▌~▐▌▐▌~▐▌▐▌~~~~~█~~~~▗▖█~│")
+		println("│~▐▌~~█~~~█~~▐▌~~▐▌▐▛▀▜▌▐▌~~~▐▌~▐▌▐▛▀▜▌~▝▀▚▖~~█~▄~~▐▌█~│")
+		println("│~▐▙▄▄▀~▗▄█▄▖~▝▚▞▘~▐▌~▐▌▝▚▄▄▖▝▚▄▞▘▐▌~▐▌▗▄▄▞▘~~█~▀▄▄▞▘█~│")
+		println("│~~~~~~~~~~~~~~~~[©GLOBAL CLIMATE FORUM]~~~~~~~~~~~~~~~│")
+		println("└                                                      ┘")
+	end
 end
 
 
