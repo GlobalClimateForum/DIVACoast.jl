@@ -280,9 +280,6 @@ water_depth(hspf, 3.4, 2.5, BathtubInundation)
 ```
 """
 function water_depth(hspf::HypsometricProfile{DT}, wl::Number, el::Number, im::IM)::DT where {DT <: Real, IM <: InundationModel}
-	if (el >= wl)
-		convert(DT, 0.0)
-	else
-		water_level(hspf, wl, el, im) - el
-	end
+	el >= wl && return zero(DT)
+	return max(zero(DT), water_level(hspf, wl, el, im) - el)
 end
