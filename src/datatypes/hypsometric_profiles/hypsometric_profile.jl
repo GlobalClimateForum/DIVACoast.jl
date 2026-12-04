@@ -17,71 +17,92 @@ A HypsometricProfile represents the variation in elevation from the coastline to
 	distance::Vector{DT} = DT[]
 	slope::Vector{DT} = DT[]
 
-	# Constructors
-	function HypsometricProfile(coast_length::DT, coast_length_unit::String,
-		elevations::Array{DT}, elevation_unit::String, area::Array{DT}, area_unit::String,
-		exposure_data::Array{DT, 2}, exposure_units::Array{String}) where {DT <: Real}
-		# String(nameof(var"#self#"))
-		if (length(elevations) != length(area))
-			@error "length(elevations) != length(area) as length($elevations) != length($area) as $(length(elevations)) != $(length(area))"
-		end
-		if ((size(exposure_data, 1) > 0) && (length(elevations) != size(exposure_data, 1)))
-			@error "length(elevations) != size(exposure_data,1)  as length($elevations) != size($exposure_data,1)  as $(length(elevations)) != $(size(exposure_data,1))"
-		end
-		if (length(elevations) < 2)
-			@error "length(elevations) = length($elevations) = $(length(elevations)) < 2 which is not allowed"
-		end
-		if (!issorted(elevations))
-			@error "elevations is not sorted: $elevations"
-		end
-		if (area[1] != 0)
-			@error " area[1] should be zero, but its not: $area"
-		end
-
-		new{DT}(coast_length, coast_length_unit, elevations, elevation_unit, cumsum(area), area_unit, cumsum(exposure_data, dims = 1), map(i -> "exposure_data_name_$i", collect(1:size(exposure_data, 2))), exposure_units,
-			false, DT[], DT[])
-	end
-
-
 	function HypsometricProfile(coast_length::DT, coast_length_unit::String,
 		elevations::Array{DT}, elevation_unit::String, area::Array{DT}, area_unit::String,
 		exposure_data::Array{DT, 2}, exposure_names::Array{String}, exposure_units::Array{String}) where {DT <: Real}
-		# String(nameof(var"#self#"))
-		if (length(elevations) != length(area))
-			@error "length(elevations) != length(area) as length($elevations) != length($area) as $(length(elevations)) != $(length(area))"
-		end
-		if ((size(exposure_data, 1) > 0) && (length(elevations) != size(exposure_data, 1)))
-			@error "length(elevations) != size(exposure_data,1)  as length($elevations) != size($exposure_data,1)  as $(length(elevations)) != $(size(exposure_data,1))"
-		end
-		if (length(elevations) < 2)
-			@error "length(elevations) = length($elevations) = $(length(elevations)) < 2 which is not allowed"
-		end
-		if (!issorted(elevations))
-			@error "elevations is not sorted: $elevations"
-		end
-		if (exposure_names != unique(exposure_names))
-			@error "exposure_names has duplicates: $exposure_names"
-		end
-		if (area[1] != 0)
-			@error "area[1] should be zero, but its not: $area"
-		end
+
+		private_validate_hspf_args(elevations, area, exposure_data, exposure_names, exposure_units)
 
 		new{DT}(coast_length, coast_length_unit, elevations, elevation_unit, cumsum(area), area_unit, cumsum(exposure_data, dims = 1), exposure_names, exposure_units,
 			false, DT[], DT[])
 	end
 
+	# Constructor without exposure names
+	function HypsometricProfile(coast_length::DT, coast_length_unit::String,
+		elevations::Array{DT}, elevation_unit::String, area::Array{DT}, area_unit::String,
+		exposure_data::Array{DT, 2}, exposure_units::Array{String}) where {DT <: Real}
+
+		# Create default exposure names based on the number of exposure units
+		exposure_names = ["exposure_$i" for i in 1:size(exposure_data, 2)]
+
+		return HypsometricProfile(coast_length, coast_length_unit, elevations, elevation_unit, area, area_unit,
+			exposure_data, exposure_names, exposure_units)
+	end
+
 	function HypsometricProfile(df::DataFrame; exposureCols = Symbol[], exposureUnits = String[], units = (width = "m", elevation = "m", area = "m²"))
 
-		exportData = vcat([hcat(values(row)...) for row in eachrow(df[:, exposureCols])]...)
+		exposure_data = isempty(exposureCols) ? zeros(Float32, nrow(df), 0) : Matrix{Float32}(df[!, exposureCols])
+		exposure_names = String.(exposureCols)
+
+		private_validate_hspf_args(df.elevation, df.cumulativeArea, exposure_data, exposure_names, exposureUnits)
 
 		new{Float32}(df.width[1], units.width,
 			df.elevation, units.elevation,
 			df.cumulativeArea, units.area,
-			exportData,
-			String.(exposureCols),
-			exposureUnits,
+			exposure_data, exposure_names, exposureUnits,
 			false, Float32[], Float32[])
 	end
+
+end
+
+function private_validate_hspf_args(elevations, area, exposure_data, exposure_names, exposure_units)
+
+	n_elevations = length(elevations)
+	n_area = length(area)
+	n_exposure_data = size(exposure_data, 1)
+	n_exposure_cols = size(exposure_data, 2)
+
+	problems = String[]
+
+	if (n_elevations != n_area)
+		push!(problems, "HypsometricProfile elevations and area must have the same length, but got $(n_elevations) elevation and $(n_area) area values.")
+	end
+
+	if (n_exposure_data > 0 && (n_elevations != n_exposure_data))
+		push!(problems, "HypsometricProfile exposure_data must have one row per elevation, but got $(n_elevations) elevations and $(n_exposure_data) exposure_data rows.")
+	end
+
+	if (length(exposure_names) != n_exposure_cols)
+		push!(problems, "HypsometricProfile needs one exposure name per exposure_data column, but got $(length(exposure_names)) names and $(n_exposure_cols) columns.")
+	end
+
+	if (length(exposure_units) != n_exposure_cols)
+		push!(problems, "HypsometricProfile needs one exposure unit per exposure_data column, but got $(length(exposure_units)) units and $(n_exposure_cols) columns.")
+	end
+
+	if (n_elevations < 2)
+		push!(problems, "HypsometricProfile requires at least two elevation values, but got $(n_elevations).")
+	end
+
+	if (!issorted(elevations))
+		i = findfirst(i -> elevations[i] < elevations[i-1], 2:n_elevations) + 1
+		push!(problems, "HypsometricProfile elevations must be sorted in ascending order, but elevations[$i] = $(elevations[i]) < elevations[$(i-1)] = $(elevations[i-1]).")
+	end
+
+	if (!allunique(exposure_names))
+		duplicates = unique(filter(x -> count(==(x), exposure_names) > 1, exposure_names))
+		push!(problems, "HypsometricProfile exposure names must be unique. Duplicates found: $(duplicates).")
+	end
+
+	if (!isempty(area) && area[1] != 0)
+		push!(problems, "HypsometricProfile area must start with zero, but got area[1] = $(area[1]).")
+	end
+
+	if !isempty(problems)
+		throw(ArgumentError("Invalid arguments for HypsometricProfile:\n- " * join(problems, "\n- ")))
+	end
+
+	return true
 
 end
 
