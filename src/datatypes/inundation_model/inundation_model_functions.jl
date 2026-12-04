@@ -234,55 +234,15 @@ end
 end
 
 function water_level(hspf::HypsometricProfile{DT}, wl::Number, el::Number, im::IM)::DT where {DT <: Real, IM <: LinearDistanceAttenuatedInundation}
-	if (wl <= hspf.elevation[1])
-		return 0.0
-	end
 
-	ind = 1
-	Δ_wl_att_sum = 0
-	found_break = false
+	wl_dt = convert(DT, wl)
+	# If the water level is below the first elevation, nothing is inundated, return zero
+	wl_dt <= hspf.elevation[1] && return zero(DT)
 
-	while !found_break
-		if (ind >= size(hspf.elevation, 1))
-			found_break = true
-		else
-			if el <= hspf.elevation[ind+1]
-				found_break = true
-			else
-				Δ_wl_att_part = (distance(hspf, hspf.elevation[ind+1]) - distance(hspf, hspf.elevation[ind])) * im.attenuation_rate
-				if wl - Δ_wl_att_sum <= 0
-					return 0
-				end
-				if wl - Δ_wl_att_sum >= hspf.elevation[ind+1]
-					Δ_wl_att_sum += Δ_wl_att_part
-					ind += 1
-				else
-					found_break = true
-				end
-			end
-		end
-	end
-
-	if (ind >= size(hspf.elevation, 1))
-		# interpolate further upwards?
-		return (wl - Δ_wl_att_sum)
-	end
-
-	d = distance(hspf, hspf.elevation[ind])
-	sl = slope(hspf, ind + 1) * 1000 # (sl is now in m/km)
-	y_el = d * sl - hspf.elevation[ind]
-	y_wl = d * im.attenuation_rate + (wl - Δ_wl_att_sum)
-	d_intersect = (y_wl - y_el) / (sl + im.attenuation_rate)
-	d_el = distance(hspf, el)
-
-	if (d_el > d_intersect)
-		return 0.0
-	end
-
-	Δ_wl_att_part = (d_el - distance(hspf, hspf.elevation[ind])) * im.attenuation_rate
-	Δ_wl_att_sum += Δ_wl_att_part
-
-	return (wl - Δ_wl_att_sum)
+	# Else calculate the attenudated water level at given elevation, based on the distance from the coast
+	# to the given elevation, and the attenuation rate of the inundation model
+	wl_att = wl_dt - distance(hspf, el) * convert(DT, im.attenuation_rate)
+	return wl_att >= el ? wl_att : zero(DT)
 end
 
 
