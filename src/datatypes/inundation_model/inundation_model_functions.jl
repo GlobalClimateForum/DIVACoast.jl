@@ -17,7 +17,8 @@ inundate(hspf, 2.0, BathtubInundation())
 ```
 """
 function inundate(hspf::HypsometricProfile{DT}, wl::Number, im::IM)::Tuple{Vector{DT}, Vector{DT}} where {DT <: Real, IM <: InundationModel}
-	@error("fallback")
+	err_msg = "inundate() is not implemented for the given InundationModel: $(typeof(im))."
+	throw(ArgumentError(err_msg))
 end
 
 function inundate(hspf::HypsometricProfile{DT}, wl::Number, im::IM)::Tuple{Vector{DT}, Vector{DT}} where {DT <: Real, IM <: BathtubInundation}
@@ -222,7 +223,8 @@ water_level(hspf, 3.4, 2.5, BathtubInundation)
 """
 
 function water_level(hspf::HypsometricProfile{DT}, wl::Number, el::Number, im::IM)::DT where {DT <: Real, IM <: InundationModel}
-	@error("fallback")
+	err_msg = "water_level() is not implemented for the given InundationModel: $(typeof(im))."
+	throw(ArgumentError(err_msg))
 end
 
 @inline function water_level(hspf::HypsometricProfile{DT}, wl::Number, el::Number, im::IM)::DT where {DT <: Real, IM <: BathtubInundation}
@@ -246,8 +248,9 @@ function water_level(hspf::HypsometricProfile{DT}, wl::Number, el::Number, im::I
 end
 
 
-@inline function max_water_level(hspf::HypsometricProfile{DT}, wl::Real, im::IM)::DT where {DT <: Real, IM <: InundationModel}
-	@error("fallback")
+function max_water_level(hspf::HypsometricProfile{DT}, wl::Real, im::IM)::DT where {DT <: Real, IM <: InundationModel}
+	err_msg = "max_water_level() is not implemented for the given InundationModel: $(typeof(im))."
+	throw(ArgumentError(err_msg))
 end
 
 @inline function max_water_level(hspf::HypsometricProfile{DT}, wl::Real, im::IM)::DT where {DT <: Real, IM <: BathtubInundation}
