@@ -266,8 +266,8 @@ end
 end
 
 function max_water_level(hspf::HypsometricProfile{DT}, wl::Real, im::IM)::DT where {DT <: Real, IM <: LinearDistanceAttenuatedInundation}
-	_, wls = inundate(hspf, wl, im)
-	last(wls)
+	water_levels=inundate(hspf, wl, im)
+	last(water_levels[2])
 end
 
 
