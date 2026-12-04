@@ -153,10 +153,8 @@ function private_inundate(hspf::HypsometricProfile{DT}, wl::Real, im::IM)::Tuple
 		end
 	end
 
+	# If we reached the end of the profile, we can return the full profile and the attenuated water levels
 	if (ind == size(hspf.elevation, 1))
-		Δ_wl_att_part = (distance(hspf, hspf.elevation[ind])-distance(hspf, hspf.elevation[ind-1])) * im.attenuation_rate
-		Δ_wl_att_sum += Δ_wl_att_part
-		wl_attenuated[ind] = wl - Δ_wl_att_sum
 		return (hspf.elevation, wl_attenuated)
 	end
 
